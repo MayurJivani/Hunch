@@ -43,3 +43,4 @@ export const PublicJoinMsg = z.object({
 }).strict();
 export const GuessMsg = z.object({ space, nonce: z.string().min(4).max(40) }).strict();
 export const LeadersMsg = z.object({ mode: huntMode }).strict();
+export const ClubMsg = z.object({ ticket: z.string().min(16).max(64), token: z.string().min(16).max(64).optional() }).strict();

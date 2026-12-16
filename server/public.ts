@@ -10,7 +10,7 @@ import {
   type HunterView, type HuntMode, type HuntPhase, type HuntScenario, type HuntState, type LeaderRow, type Leaders,
   type MyGuess, type Pulse, type Stats, HUNT_MODES, MODE_RULES, generateHunt, hintFor,
 } from '../shared/hunt.ts';
-import { type Ack, GuessMsg, LeadersMsg, PublicJoinMsg } from '../shared/protocol.ts';
+import { type Ack, ClubMsg, GuessMsg, LeadersMsg, PublicJoinMsg } from '../shared/protocol.ts';
 import { guard } from './rooms.ts';
 
 export interface PublicOptions {
@@ -59,6 +59,7 @@ interface Saved {
   tokens: Record<string, string>; // token digest -> pid; the token itself is never stored
   stats: Record<string, Stats>; // `${mode}:${pid}`
   wins: { mode: HuntMode; pid: string; at: number; ms: number; clues: number }[];
+  club: Record<string, string>; // club_sub -> pid: the Futile Club account linked to a hunter
 }
 
 const MAX_HUNTS = 200; // across all modes; beyond it, joins are refused until a sweep frees some
@@ -75,7 +76,8 @@ export function attachPublic(io: Server, opts: PublicOptions = {}) {
   const scale = opts.cooldownScale ?? 1;
   const file = opts.dataFile ?? null;
 
-  let saved: Saved = { seq: 0, tokens: {}, stats: {}, wins: [] };
+  // Missing keys take these defaults, so files written before a field existed load as-is.
+  let saved: Saved = { seq: 0, tokens: {}, stats: {}, wins: [], club: {} };
   if (file) {
     try { saved = { ...saved, ...JSON.parse(readFileSync(file, 'utf8')) }; } catch { /* first run: no file yet */ }
   }
@@ -85,7 +87,7 @@ export function attachPublic(io: Server, opts: PublicOptions = {}) {
     saveTimer = setTimeout(() => {
       saveTimer = null;
       // Only hunters who are here now or have stats keep their token, so join spam cannot grow the file.
-      const keep = new Set(Object.keys(saved.stats).map((k) => k.slice(k.indexOf(':') + 1)));
+      const keep = new Set([...Object.keys(saved.stats).map((k) => k.slice(k.indexOf(':') + 1)), ...Object.values(saved.club)]);
       for (const [d, pid] of Object.entries(saved.tokens)) if (!keep.has(pid) && !players.has(pid)) delete saved.tokens[d];
       if (!file) return;
       try {
@@ -103,6 +105,16 @@ export function attachPublic(io: Server, opts: PublicOptions = {}) {
   const players = new Map<string, Player>(); // by pid
   const bound = new Map<string, Player>(); // socket id -> hunter
   const room = (h: Hunt) => `hunt:${h.id}`;
+  const tickets = new Map<string, { sub: string; name: string | null; exp: number }>(); // Club sign-ins waiting for their page
+
+  /** A one-use, two-minute ticket for a verified Club player; the page redeems it with public:club. */
+  function clubTicket(p: { sub: string; name: string | null }) {
+    const now = Date.now();
+    for (const [t, v] of tickets) if (v.exp < now) tickets.delete(t);
+    const t = randomBytes(24).toString('base64url');
+    tickets.set(t, { sub: p.sub, name: p.name, exp: now + 120_000 });
+    return t;
+  }
 
   const online = (h: Hunt) => {
     let n = 0;
@@ -286,6 +298,23 @@ export function attachPublic(io: Server, opts: PublicOptions = {}) {
       ack({ ok: true, token: issued!, state: state(h), you: view(h, p) });
     });
 
+    // Club sign-in: the hunter linked to this club_sub, else the device's own hunter (adopted), else a new one.
+    on('public:club', ClubMsg, ({ ticket, token }, ack: Ack<{ token: string; name: string | null }>) => {
+      const c = tickets.get(ticket);
+      tickets.delete(ticket);
+      if (!c || c.exp < Date.now()) return ack({ ok: false, error: 'That sign-in expired. Try again.' });
+      let pid = saved.club[c.sub];
+      let issued = randomBytes(24).toString('base64url');
+      const mine = token ? saved.tokens[digest(token)] : undefined;
+      if (pid && pid === mine) issued = token!;
+      else if (!pid && mine && !Object.values(saved.club).includes(mine)) { pid = mine; issued = token!; }
+      pid ??= randomBytes(8).toString('hex');
+      saved.club[c.sub] = pid;
+      saved.tokens[digest(issued)] = pid;
+      save();
+      ack({ ok: true, token: issued, name: c.name?.trim().slice(0, 20) || null });
+    });
+
     on('public:guess', GuessMsg, ({ space, nonce }, ack) => {
       const p = bound.get(socket.id), h = p?.hunt, e = h && p && h.entries.get(p.pid);
       if (!p || !h || !e) return ack({ ok: false, error: 'Join a hunt first.' });
@@ -343,5 +372,5 @@ export function attachPublic(io: Server, opts: PublicOptions = {}) {
   }, 1000);
   ticker.unref();
 
-  return { hunts, close: () => clearInterval(ticker) };
+  return { hunts, clubTicket, close: () => clearInterval(ticker) };
 }

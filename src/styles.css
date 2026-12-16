@@ -90,6 +90,7 @@ button, input { font: inherit; color: inherit; }
 .icon-btn.small { width: 32px; height: 32px; }
 .text-btn { background: none; border: 0; color: var(--ivory-2); font-weight: 600; cursor: pointer; min-height: 44px; padding: 0 0.4rem; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: rgba(244, 241, 232, 0.3); }
 .text-btn:hover { color: var(--ivory); text-decoration-color: var(--cyan); }
+a.text-btn { display: inline-flex; align-items: center; }
 
 /* Primary call to action: a pill with its icon in its own disc. */
 .cta {

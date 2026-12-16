@@ -6,6 +6,6 @@ export default defineConfig({
   server: {
     host: true,
     port: Number(process.env.PORT) || 5190, // the preview runner assigns PORT
-    proxy: { '/socket.io': { target: 'http://localhost:4351', ws: true } },
+    proxy: { '/socket.io': { target: 'http://localhost:4351', ws: true }, '/auth/club': 'http://localhost:4351' },
   },
 });

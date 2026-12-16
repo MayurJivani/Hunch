@@ -5,7 +5,7 @@ import { type Action, type GameState, actor, apply, illegal, newGame, viewFor } 
 import { type BoardLike, createBoard } from './board2d.ts';
 import { AudioToggles, EASE, Game, logText } from './Game.tsx';
 import { HowTo } from './HowTo.tsx';
-import { type RoomUpdate, call, clearSeat, loadHunter, loadSeat, saveSeat, socket } from './net.ts';
+import { type RoomUpdate, call, clearSeat, loadHunter, loadSeat, saveHunter, saveSeat, socket } from './net.ts';
 import type { HuntMode } from '../shared/hunt.ts';
 import { PublicGame, PublicSheet, useLobby } from './Public.tsx';
 import { Glyph, Icon } from './pieces.tsx';
@@ -98,7 +98,26 @@ function Home({ onLocal, onOnline, onPublic }: { onLocal: (names: string[], mode
   const [code, setCode] = useState(roomFromUrl);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [club, setClub] = useState(() => loadHunter()?.club);
   const lobby = useLobby(!leaving);
+
+  // Back from Futile Club: trade the one-use ticket, with this device's hunter token, for the linked hunter.
+  useEffect(() => {
+    const ticket = new URLSearchParams(location.hash.slice(1)).get('club');
+    const failed = new URLSearchParams(location.search).get('club') === 'failed';
+    if (!ticket && !failed) return;
+    history.replaceState(null, '', location.pathname);
+    if (failed) return setError('Signing in with Futile Club did not work. Try again.');
+    const h = loadHunter();
+    call('public:club', { ticket, token: h?.token }).then((res) => {
+      if (!res.ok) return setError(res.error);
+      const n: string = res.name ?? h?.name ?? name;
+      saveHunter({ mode: 'classic', active: false, ...h, token: res.token, name: n, club: n || 'Futile Club' });
+      setName(n);
+      setClub(n || 'Futile Club');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const hunting = lobby ? Object.values(lobby.modes).reduce((n, m) => n + m.hunters, 0) : 0;
 
   // The transition into play: the camera dives toward the island while the interface falls away.
@@ -163,7 +182,9 @@ function Home({ onLocal, onOnline, onPublic }: { onLocal: (names: string[], mode
                 <span className="public-count">{hunting ? `${hunting} hunting now` : 'race everyone'}</span>
               </button>
               <button className="text-btn" onClick={() => setRules(true)}>How to play</button>
+              {club ? <span className="dim">Signed in as {club}</span> : <a className="text-btn" href="/auth/club/start">Sign in with Futile Club</a>}
             </motion.div>
+            {error && !sheet && <p className="error" role="alert">{error}</p>}
             <p className="meta">
               <span>3 to 5 players</span><i /><span>about 30 minutes</span><i /><span>one device or online</span><i /><span>or everyone at once</span>
             </p>

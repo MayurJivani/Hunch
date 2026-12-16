@@ -5,6 +5,8 @@ import { extname, join, normalize, sep } from 'node:path';
 import { Server } from 'socket.io';
 import { attach, originAllowed } from './rooms.ts';
 import { attachPublic } from './public.ts';
+import { clubRoutes } from './club.ts';
+import { createClubSso } from './club-sso.js';
 
 const PORT = Number(process.env.PORT ?? 4351);
 if (!Number.isInteger(PORT) || PORT <= 0) {
@@ -30,6 +32,8 @@ if (!Number.isInteger(PER_IP) || PER_IP < 1) {
   console.error(`Invalid SOCKETS_PER_IP: ${process.env.SOCKETS_PER_IP}`);
   process.exit(1);
 }
+// The game's own origin, for the Club sign-in callback. In development the Vite client on :5190 is the origin.
+const PUBLIC_URL = process.env.PUBLIC_URL ?? (PROD ? null : 'http://localhost:5190');
 const DATA = process.env.PUBLIC_DATA ?? join(import.meta.dirname, '..', 'data', 'public.json');
 const DIST = join(import.meta.dirname, '..', 'dist');
 const TYPES: Record<string, string> = {
@@ -37,7 +41,9 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg',
 };
 
+let club: ReturnType<typeof clubRoutes> = async () => false;
 const http = createServer(async (req, res) => {
+  if (await club(req, res)) return;
   if (!PROD) {
     res.writeHead(404).end('Run the client with `npm run dev:web`.');
     return;
@@ -68,5 +74,6 @@ const http = createServer(async (req, res) => {
 
 const io = new Server(http, { maxHttpBufferSize: 4096, serveClient: false, allowRequest: (req, cb) => cb(null, originAllowed(req.headers)) });
 attach(io, undefined, PER_IP);
-attachPublic(io, { capacity: CAPACITY, dataFile: DATA, briefingMs: 20_000 * PACE, clueEveryMs: 30_000 * PACE, graceMs: 60_000 * PACE });
+const pub = attachPublic(io, { capacity: CAPACITY, dataFile: DATA, briefingMs: 20_000 * PACE, clueEveryMs: 30_000 * PACE, graceMs: 60_000 * PACE });
+club = clubRoutes(PUBLIC_URL ? createClubSso({ client: 'hunch', publicUrl: PUBLIC_URL, clubUrl: process.env.CLUB_URL }) : null, pub.clubTicket);
 http.listen(PORT, () => console.log(`hunch server on :${PORT}`));

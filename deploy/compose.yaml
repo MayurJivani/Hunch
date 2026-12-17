@@ -13,6 +13,7 @@ services:
         required: false
     environment:
       NODE_ENV: "production"
+      PUBLIC_URL: "https://hunch.futile.studio"
       PORT: "4351"
       PUBLIC_DATA: "/data/public.json"
     volumes:

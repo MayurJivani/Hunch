@@ -5,6 +5,7 @@ import { type Action, type GameState, actor, apply, illegal, newGame, viewFor } 
 import { type BoardLike, createBoard } from './board2d.ts';
 import { AudioToggles, EASE, Game, logText } from './Game.tsx';
 import { HowTo } from './HowTo.tsx';
+import { KnockAnnounce, KnockListen, QrScanner } from './Join.tsx';
 import { type RoomUpdate, call, clearSeat, loadHunter, loadSeat, saveHunter, saveSeat, socket } from './net.ts';
 import type { HuntMode } from '../shared/hunt.ts';
 import { PublicGame, PublicSheet, useLobby } from './Public.tsx';
@@ -98,6 +99,7 @@ function Home({ onLocal, onOnline, onPublic }: { onLocal: (names: string[], mode
   const [code, setCode] = useState(roomFromUrl);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [club, setClub] = useState(() => loadHunter()?.club);
   const lobby = useLobby(!leaving);
 
@@ -134,12 +136,18 @@ function Home({ onLocal, onOnline, onPublic }: { onLocal: (names: string[], mode
     go(() => onLocal(clean, mode));
   }
 
-  async function online(kind: 'create' | 'join') {
+  function joinFound(c: string) {
+    setScanning(false);
+    setCode(c);
+    online('join', c);
+  }
+
+  async function online(kind: 'create' | 'join', c = code) {
     if (!name.trim()) return setError('Write your name first.');
-    if (kind === 'join' && !/^[A-Za-z]{4}$/.test(code.trim())) return setError('Room codes are four letters.');
+    if (kind === 'join' && !/^[A-Za-z]{4}$/.test(c.trim())) return setError('Room codes are four letters.');
     setBusy(true);
     setError(null);
-    const res = await call(kind, kind === 'create' ? { name } : { name, code });
+    const res = await call(kind, kind === 'create' ? { name } : { name, code: c });
     setBusy(false);
     if (!res.ok) return setError(res.error);
     saveSeat(res.code, res.token);
@@ -242,12 +250,18 @@ function Home({ onLocal, onOnline, onPublic }: { onLocal: (names: string[], mode
                     <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />
                   </label>
                   <button className="btn primary" disabled={busy} onClick={() => online('create')}>Host a room <Icon name="arrow" size={16} /></button>
-                  <div className="join-row">
-                    <label className="field"><span>Room code</span>
-                      <input value={code} maxLength={4} placeholder="ABCD" className="code-input" onChange={(e) => setCode(e.target.value.toUpperCase())} />
-                    </label>
-                    <button className="btn ghost" disabled={busy} onClick={() => online('join')}>Join</button>
-                  </div>
+                  {scanning ? <QrScanner onScan={joinFound} onClose={() => setScanning(false)} /> : <>
+                    <div className="join-row">
+                      <label className="field"><span>Room code</span>
+                        <input value={code} maxLength={4} placeholder="ABCD" className="code-input" onChange={(e) => setCode(e.target.value.toUpperCase())} />
+                      </label>
+                      <button className="btn ghost" disabled={busy} onClick={() => online('join')}>Join</button>
+                    </div>
+                    <div className="ways">
+                      <button type="button" className="btn ghost" onClick={() => setScanning(true)}>Scan QR</button>
+                      <KnockListen onCode={joinFound} />
+                    </div>
+                  </>}
                 </div>
               )}
               {error && <p className="error" role="alert">{error}</p>}
@@ -370,6 +384,7 @@ function OnlineGame({ onLeave }: { onLeave: () => void }) {
                 <button className="icon-btn" onClick={leave} aria-label="Leave room"><Icon name="exit" /></button>
               </header>
               <p className="dim">Share the code or the link. The host starts once 3 to 5 people are in.</p>
+              {host && <KnockAnnounce code={update.code} />}
               <div className="join-row">
                 <input className="link-input" readOnly value={link} aria-label="Invite link" onFocus={(e) => e.currentTarget.select()} />
                 <button className="btn ghost" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>

@@ -29,14 +29,15 @@ function token(state: string, sub: string, name = 'Ana Club') {
 }
 
 /** start, then come back from Club with a signed token; returns the redirect target. */
-async function signIn(sub: string, tamper?: (state: string) => string) {
-  const start = await fetch(`${url}/auth/club/start`, { redirect: 'manual' });
+async function signIn(sub: string, tamper?: (state: string) => string, ret = '') {
+  const start = await fetch(`${url}/auth/club/start${ret && `?return=${encodeURIComponent(ret)}`}`, { redirect: 'manual' });
   assert.equal(start.status, 303);
-  const cookie = start.headers.get('set-cookie')!;
+  const [cookie, retCookie] = start.headers.getSetCookie();
   assert.match(cookie, /^club_sso_state=[\w-]+; Path=\/auth\/club; Max-Age=600; HttpOnly; SameSite=Lax$/);
   const state = new URL(start.headers.get('location')!).searchParams.get('state')!;
   const back = tamper ? tamper(state) : state;
-  const cb = await fetch(`${url}/auth/club/callback?token=${token(state, sub)}&state=${back}`, { redirect: 'manual', headers: { cookie: cookie.split(';')[0] } });
+  const cookies = `${cookie.split(';')[0]}; ${retCookie.split(';')[0]}`;
+  const cb = await fetch(`${url}/auth/club/callback?token=${token(state, sub)}&state=${back}`, { redirect: 'manual', headers: { cookie: cookies } });
   assert.equal(cb.status, 303);
   assert.match(cb.headers.get('set-cookie')!, /^club_sso_state=; .*Max-Age=0/);
   return cb.headers.get('location')!;
@@ -64,4 +65,10 @@ test('club: a used ticket and a bad state are refused', async () => {
   assert.equal((await s.emitWithAck('public:club', { ticket })).ok, true);
   assert.equal((await s.emitWithAck('public:club', { ticket })).ok, false);
   assert.equal(await signIn(randomUUID(), () => 'x'.repeat(32)), '/?club=failed');
+});
+
+test('club: returns to the page that started sign-in, never off-site', async () => {
+  assert.match(await signIn(randomUUID(), undefined, '/?room=ABCD'), /^\/\?room=ABCD#club=/);
+  assert.equal(await signIn(randomUUID(), () => 'x', '/?room=ABCD'), '/?room=ABCD&club=failed');
+  assert.match(await signIn(randomUUID(), undefined, '//evil.test/x'), /^\/#club=/);
 });

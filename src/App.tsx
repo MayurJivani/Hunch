@@ -4,6 +4,7 @@ import { type Mode, generateBoard, rng } from '../shared/board.ts';
 import { type Action, type GameState, actor, apply, illegal, newGame, viewFor } from '../shared/engine.ts';
 import { type BoardLike, createBoard } from './board2d.ts';
 import { AudioToggles, EASE, Game, logText } from './Game.tsx';
+import { ClubButton } from './Club.tsx';
 import { HowTo } from './HowTo.tsx';
 import { KnockAnnounce, KnockListen, QrScanner } from './Join.tsx';
 import { type RoomUpdate, call, clearSeat, loadHunter, loadSeat, saveHunter, saveSeat, socket } from './net.ts';
@@ -190,7 +191,7 @@ function Home({ onLocal, onOnline, onPublic }: { onLocal: (names: string[], mode
                 <span className="public-count">{hunting ? `${hunting} hunting now` : 'race everyone'}</span>
               </button>
               <button className="text-btn" onClick={() => setRules(true)}>How to play</button>
-              {club ? <span className="dim">Signed in as {club}</span> : <a className="text-btn" href="/auth/club/start">Sign in with Futile Club</a>}
+              <ClubButton club={club} />
             </motion.div>
             {error && !sheet && <p className="error" role="alert">{error}</p>}
             <p className="meta">
@@ -210,6 +211,7 @@ function Home({ onLocal, onOnline, onPublic }: { onLocal: (names: string[], mode
                   <h2>Public hunt</h2>
                   <button className="icon-btn" onClick={() => setSheet(null)} aria-label="Close"><Icon name="close" /></button>
                 </header>
+                <ClubButton club={club} join />
                 <PublicSheet lobby={lobby} name={name} setName={setName} onStart={(m, n) => go(() => onPublic(m, n))} />
               </> : <>
               <header className="sheet-head">
@@ -246,6 +248,7 @@ function Home({ onLocal, onOnline, onPublic }: { onLocal: (names: string[], mode
               ) : (
                 <div className="sheet-body">
                   <p className="dim">Everyone on their own device. Host a room and share its code.</p>
+                  <ClubButton club={club} join />
                   <label className="field"><span>Your name</span>
                     <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />
                   </label>

@@ -408,6 +408,34 @@ em.not { font-style: normal; color: #ffb4a0; text-decoration: underline; text-de
 .live-dot.busy::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid #6ff0b0; animation: ping 2.2s var(--ease) infinite; }
 @keyframes ping { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(2.2); opacity: 0; } }
 
+/* ---- Futile Club: a field tag with Nil inside a survey ring ---- */
+.club-tag {
+  display: inline-flex; align-items: center; gap: 0.7rem; align-self: flex-start;
+  min-height: 52px; padding: 0.3rem 1.15rem 0.3rem 0.35rem;
+  border: 1px solid rgba(255, 45, 135, 0.35); border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 45, 135, 0.14), transparent 60%), var(--glass);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  color: var(--ivory); font-weight: 600; text-decoration: none; white-space: nowrap;
+  transition: border-color 0.3s var(--ease), background-color 0.3s var(--ease), box-shadow 0.4s var(--ease), transform 0.3s var(--ease);
+}
+a.club-tag:hover { border-color: rgba(255, 45, 135, 0.75); box-shadow: 0 14px 34px -14px rgba(255, 45, 135, 0.6); }
+a.club-tag:active { transform: scale(0.97); }
+a.club-tag:focus-visible { outline-color: #ff2d87; border-radius: 999px; }
+.club-tag.signed { border-color: var(--line-2); background: var(--glass); color: var(--ivory-2); }
+.club-seal { position: relative; display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 50%; background: var(--ink-1); }
+.club-seal::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; border: 1.5px dashed rgba(92, 225, 230, 0.7); transition: rotate 0.8s var(--ease); }
+.club-seal::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1px solid #ff2d87; opacity: 0; }
+.nil { width: 26px; height: 26px; overflow: visible; }
+.nil-star { transform-box: fill-box; transform-origin: center; transition: rotate 0.6s var(--ease); }
+a.club-tag:hover .club-seal::before { rotate: 90deg; }
+a.club-tag:hover .club-seal::after { animation: ping 1.4s var(--ease) infinite; }
+a.club-tag:hover .nil-star { rotate: 144deg; }
+@media (prefers-reduced-motion: reduce) {
+  .club-tag, .club-seal::before, .nil-star { transition: none; }
+  a.club-tag:hover .club-seal::before, a.club-tag:hover .nil-star { rotate: none; }
+  a.club-tag:hover .club-seal::after { animation: none; }
+}
+
 .mode-list { display: grid; gap: 0.4rem; }
 .mode-row {
   position: relative; display: flex; flex-direction: column; gap: 0.2rem; text-align: left;

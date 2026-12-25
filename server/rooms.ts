@@ -139,6 +139,15 @@ export function attach(io: Server, seedSource: () => number = () => randomInt(2 
     broadcast(room);
   }
 
+  /** Lobby only: later seats move up one, so seat 0 (the host) passes to the next player. An empty room goes. */
+  function dropSeat(room: Room, seat: number) {
+    for (const id of room.seats[seat].sockets) bound.delete(id);
+    room.seats.splice(seat, 1);
+    for (const b of bound.values()) if (b.code === room.code && b.seat > seat) b.seat--;
+    if (room.seats.length) broadcast(room);
+    else rooms.delete(room.code);
+  }
+
   function addSeat(room: Room, name: string) {
     const token = randomBytes(24).toString('base64url');
     room.seats.push({ name, tokenHash: digest(token), sockets: new Set() });
@@ -213,7 +222,11 @@ export function attach(io: Server, seedSource: () => number = () => randomInt(2 
     });
 
     on('leave', null, (_msg, ack) => {
+      const b = bound.get(socket.id);
+      const room = b && rooms.get(b.code);
       unbind(socket);
+      // A player who walks out of a lobby gives up the seat instead of being dealt into a game they never play.
+      if (b && room && !room.game) dropSeat(room, b.seat);
       ack({ ok: true });
     });
 

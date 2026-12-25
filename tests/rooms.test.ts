@@ -137,3 +137,19 @@ test('rooms: behind the tunnel each visitor is their own address, and a direct c
   assert.equal(originAllowed({ origin: 'https://evil.example', host: 'hunch.futile.studio' }), false);
   assert.equal(originAllowed({ origin: 'https://hunch.futile.studio', host: 'hunch.futile.studio' }), true);
 });
+
+test('rooms: leaving a lobby frees the seat, the next player becomes host, and an empty room is gone', async () => {
+  const [a, b, c] = [client(), client(), client()];
+  const made = await a.send('create', { name: 'Ana' });
+  await b.send('join', { code: made.code, name: 'Ben' });
+  await c.send('join', { code: made.code, name: 'Cy' });
+  assert.equal((await a.send('leave')).ok, true);
+  const u = await b.until((x) => x.seats.length === 2);
+  assert.deepEqual([u.you, u.seats[0].name], [0, 'Ben'], 'Ben is now seat 0, the host');
+  assert.equal((await c.until((x) => x.seats.length === 2)).you, 1);
+  assert.match((await b.send('start')).error, /at least 3/);
+  assert.equal((await a.send('resume', { code: made.code, token: made.token })).ok, false, 'the old seat is gone');
+  await b.send('leave');
+  await c.send('leave');
+  assert.match((await a.send('join', { code: made.code, name: 'Ana' })).error, /No room/);
+});

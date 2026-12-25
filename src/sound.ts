@@ -114,7 +114,8 @@ function ramp(to: number, ms: number, done?: () => void) {
   cancelAnimationFrame(fade);
   const el = music!, from = el.volume, t0 = performance.now();
   const step = (now: number) => {
-    const k = Math.min(1, (now - t0) / ms);
+    // The frame timestamp can predate t0, and a volume below 0 throws.
+    const k = Math.max(0, Math.min(1, (now - t0) / ms));
     el.volume = from + (to - from) * k;
     if (k < 1) fade = requestAnimationFrame(step);
     else done?.();

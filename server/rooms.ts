@@ -82,6 +82,21 @@ export function clientAddress(handshake: { address: string; headers: Record<stri
   return viaProxy && typeof cf === 'string' && cf ? cf : peer;
 }
 
+/** Fixed-window counter per key (an address): `over(key)` is true once `max` hits land within `ms`. */
+export function windowLimit(max: number, ms: number) {
+  const hits = new Map<string, { n: number; until: number }>();
+  return {
+    over: (key: string) => { const h = hits.get(key); return !!h && h.until > Date.now() && h.n >= max; },
+    hit(key: string) {
+      const now = Date.now();
+      if (hits.size > 10_000) for (const [k, h] of hits) if (h.until <= now) hits.delete(k);
+      const h = hits.get(key);
+      if (h && h.until > now) h.n++;
+      else hits.set(key, { n: 1, until: now + ms });
+    },
+  };
+}
+
 /** Same-site pages only: another site must not be able to open game sockets in a visitor's browser. */
 export function originAllowed(headers: Record<string, string | string[] | undefined>): boolean {
   const origin = headers.origin;
@@ -131,6 +146,8 @@ export function attach(io: Server, seedSource: () => number = () => randomInt(2 
   }
 
   const perIp = new Map<string, number>();
+  // 331 776 four-letter codes: wrong guesses are throttled per address so open lobbies cannot be scanned for.
+  const misses = windowLimit(20, 10 * 60 * 1000);
   io.on('connection', (socket) => {
     // A ceiling on simultaneous sockets from one address keeps one client from multiplying its rate limits.
     // Behind the tunnel the raw address is loopback for everyone, which capped the whole site at 24 sockets.
@@ -152,8 +169,9 @@ export function attach(io: Server, seedSource: () => number = () => randomInt(2 
     });
 
     on('join', JoinMsg, ({ code, name }, ack: Ack<Joined>) => {
+      if (misses.over(ip)) return ack({ ok: false, error: 'Too many wrong room codes. Wait a few minutes and try again.' });
       const room = rooms.get(code);
-      if (!room) return ack({ ok: false, error: `No room called ${code}.` });
+      if (!room) { misses.hit(ip); return ack({ ok: false, error: `No room called ${code}.` }); }
       if (room.game) return ack({ ok: false, error: 'That game has already started.' });
       if (room.seats.length >= 5) return ack({ ok: false, error: 'That room is full (5 players).' });
       if (room.seats.some((s) => s.name.toLowerCase() === name.toLowerCase())) {

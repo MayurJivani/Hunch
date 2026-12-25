@@ -11,7 +11,7 @@ import {
   type MyGuess, type Pulse, type Stats, HUNT_MODES, MODE_RULES, generateHunt, hintFor,
 } from '../shared/hunt.ts';
 import { type Ack, ClubMsg, GuessMsg, LeadersMsg, PublicJoinMsg } from '../shared/protocol.ts';
-import { guard } from './rooms.ts';
+import { clientAddress, guard, windowLimit } from './rooms.ts';
 
 export interface PublicOptions {
   capacity?: number; // hunters per hunt; a full hunt opens a parallel one of the same mode
@@ -20,6 +20,7 @@ export interface PublicOptions {
   graceMs?: number; // after the last clue, before the hunt times out
   cooldownScale?: number; // tests shrink the guess cooldowns
   dataFile?: string | null; // JSON stats file; null keeps everything in memory
+  perIp?: number; // SOCKETS_PER_IP; one address may mint four times that many new hunters per 10 minutes
 }
 
 interface Guess extends MyGuess { d: number } // d never leaves the server before the reveal
@@ -75,6 +76,8 @@ export function attachPublic(io: Server, opts: PublicOptions = {}) {
   const graceMs = opts.graceMs ?? 60_000;
   const scale = opts.cooldownScale ?? 1;
   const file = opts.dataFile ?? null;
+  // Without this, one address minting fresh hunters could fill MAX_PLAYERS and lock everyone out of public hunts.
+  const fresh = windowLimit((opts.perIp ?? 24) * 4, 10 * 60_000);
 
   // Missing keys take these defaults, so files written before a field existed load as-is.
   let saved: Saved = { seq: 0, tokens: {}, stats: {}, wins: [], club: {} };
@@ -263,6 +266,7 @@ export function attachPublic(io: Server, opts: PublicOptions = {}) {
 
   io.on('connection', (socket) => {
     const on = guard(socket);
+    const ip = clientAddress(socket.handshake);
 
     on('public:lobby', null, (_msg, ack) => {
       const modes = Object.fromEntries(HUNT_MODES.map((m) => {
@@ -276,6 +280,8 @@ export function attachPublic(io: Server, opts: PublicOptions = {}) {
       let issued = token;
       let pid = token ? saved.tokens[digest(token)] : undefined;
       if (!pid) {
+        if (fresh.over(ip)) return ack({ ok: false, error: 'Too many new hunters from this network. Try again in a few minutes.' });
+        fresh.hit(ip);
         if (players.size >= MAX_PLAYERS) return ack({ ok: false, error: 'The hunt is full right now. Try again in a few minutes.' });
         issued = randomBytes(24).toString('base64url');
         pid = randomBytes(8).toString('hex');

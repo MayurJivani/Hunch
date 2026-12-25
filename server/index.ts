@@ -74,6 +74,6 @@ const http = createServer(async (req, res) => {
 
 const io = new Server(http, { maxHttpBufferSize: 4096, serveClient: false, allowRequest: (req, cb) => cb(null, originAllowed(req.headers)) });
 attach(io, undefined, PER_IP);
-const pub = attachPublic(io, { capacity: CAPACITY, dataFile: DATA, briefingMs: 20_000 * PACE, clueEveryMs: 30_000 * PACE, graceMs: 60_000 * PACE });
+const pub = attachPublic(io, { capacity: CAPACITY, dataFile: DATA, briefingMs: 20_000 * PACE, clueEveryMs: 30_000 * PACE, graceMs: 60_000 * PACE, perIp: PER_IP });
 club = clubRoutes(PUBLIC_URL ? createClubSso({ client: 'hunch', publicUrl: PUBLIC_URL, clubUrl: process.env.CLUB_URL }) : null, pub.clubTicket);
 http.listen(PORT, () => console.log(`hunch server on :${PORT}`));

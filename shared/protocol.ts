@@ -2,7 +2,8 @@
 import { z } from 'zod';
 import type { PlayerView } from './engine.ts';
 
-const name = z.string().trim().min(1).max(20);
+// No control or bidi-override characters: names are shown to other players and in the shared result text.
+const name = z.string().trim().min(1).max(20).regex(/^[^\p{Cc}\u202A-\u202E\u2066-\u2069]+$/u);
 const code = z.string().trim().toUpperCase().regex(/^[A-Z]{4}$/);
 const space = z.number().int().min(0).max(107);
 

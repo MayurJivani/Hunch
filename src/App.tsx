@@ -341,11 +341,13 @@ function OnlineGame({ onLeave }: { onLeave: () => void }) {
     };
     const onConnect = () => { setConnected(true); resume(); };
     const onDisconnect = () => setConnected(false);
+    const onKicked = () => { clearSeat(); history.replaceState(null, '', location.pathname); setUpdate(null); setError('The host removed you from the room.'); };
     socket.on('room', setUpdate);
+    socket.on('kicked', onKicked);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     if (socket.connected) resume(); else socket.connect();
-    return () => { socket.off('room', setUpdate); socket.off('connect', onConnect); socket.off('disconnect', onDisconnect); };
+    return () => { socket.off('room', setUpdate); socket.off('kicked', onKicked); socket.off('connect', onConnect); socket.off('disconnect', onDisconnect); };
   }, []);
 
   async function leave() {
@@ -399,6 +401,12 @@ function OnlineGame({ onLeave }: { onLeave: () => void }) {
                       <Glyph p={p} size={28} />
                       <span className="seat-name">{s.name}{p === update.you && <span className="dim"> (you)</span>}</span>
                       <span className={`seat-state ${s.online ? 'on' : ''}`}>{p === 0 ? 'Host' : s.online ? 'Here' : 'Offline'}</span>
+                      {host && p !== 0 && (
+                        <button className="icon-btn small" aria-label={`Remove ${s.name}`}
+                          onClick={async () => { const r = await call('kick', { seat: p }); setError(r.ok ? null : r.error); }}>
+                          <Icon name="close" size={14} />
+                        </button>
+                      )}
                     </motion.li>
                   ))}
                 </AnimatePresence>

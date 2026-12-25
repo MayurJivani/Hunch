@@ -2,7 +2,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { type GameState, apply, newGame, viewFor } from '../shared/engine.ts';
-import { type Ack, type Joined, type RoomUpdate, ActMsg, CreateMsg, JoinMsg, ResumeMsg, StartMsg } from '../shared/protocol.ts';
+import { type Ack, type Joined, type RoomUpdate, ActMsg, CreateMsg, JoinMsg, KickMsg, ResumeMsg, StartMsg } from '../shared/protocol.ts';
 
 interface SeatState {
   name: string;
@@ -228,6 +228,19 @@ export function attach(io: Server, seedSource: () => number = () => randomInt(2 
       unbind(socket);
       // A player who walks out of a lobby gives up the seat instead of being dealt into a game they never play.
       if (b && room && !room.game) dropSeat(room, b.seat);
+      ack({ ok: true });
+    });
+
+    // The host clears a seat someone abandoned (closed tab, wrong person) so the lobby is not stuck full.
+    on('kick', KickMsg, ({ seat }, ack) => {
+      const b = bound.get(socket.id);
+      const room = b && rooms.get(b.code);
+      if (!room || !b) return ack({ ok: false, error: 'You are not in a room.' });
+      if (b.seat !== 0) return ack({ ok: false, error: 'Only the host can remove players.' });
+      if (room.game) return ack({ ok: false, error: 'Players cannot be removed once the game has started.' });
+      if (seat >= room.seats.length) return ack({ ok: false, error: 'There is nobody in that seat.' });
+      for (const id of room.seats[seat].sockets) io.to(id).emit('kicked');
+      dropSeat(room, seat);
       ack({ ok: true });
     });
 

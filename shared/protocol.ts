@@ -11,6 +11,7 @@ export const CreateMsg = z.object({ name });
 export const JoinMsg = z.object({ code, name });
 export const ResumeMsg = z.object({ code, token: z.string().min(16).max(64) });
 export const StartMsg = z.object({ mode: z.enum(['standard', 'hard']).default('standard') }).strict().default({ mode: 'standard' });
+export const KickMsg = z.object({ seat: z.number().int().min(1).max(4) }).strict(); // seat 0 is the host
 export const ActMsg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cube'), space }),
   z.object({ type: z.literal('question'), space, target: z.number().int().min(0).max(4) }),

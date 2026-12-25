@@ -138,6 +138,25 @@ test('rooms: behind the tunnel each visitor is their own address, and a direct c
   assert.equal(originAllowed({ origin: 'https://hunch.futile.studio', host: 'hunch.futile.studio' }), true);
 });
 
+test('rooms: only the host removes a lobby seat; the removed player is told and cannot resume', async () => {
+  const [a, b, c] = [client(), client(), client()];
+  const made = await a.send('create', { name: 'Ana' });
+  const bJoin = await b.send('join', { code: made.code, name: 'Ben' });
+  await c.send('join', { code: made.code, name: 'Cy' });
+  assert.match((await b.send('kick', { seat: 2 })).error, /Only the host/);
+  assert.match((await a.send('kick', { seat: 0 })).error, /malformed/);
+  assert.match((await a.send('kick', { seat: 4 })).error, /nobody/);
+  const told = new Promise((r) => b.s.once('kicked', r));
+  assert.equal((await a.send('kick', { seat: 1 })).ok, true);
+  await told;
+  assert.deepEqual((await c.until((u) => u.seats.length === 2)).seats.map((s) => s.name), ['Ana', 'Cy']);
+  assert.equal((await b.send('resume', { code: made.code, token: bJoin.token })).ok, false);
+  assert.match((await b.send('start')).error, /not in a room/);
+  await b.send('join', { code: made.code, name: 'Ben' });
+  await a.send('start');
+  assert.match((await a.send('kick', { seat: 1 })).error, /started/);
+});
+
 test('rooms: leaving a lobby frees the seat, the next player becomes host, and an empty room is gone', async () => {
   const [a, b, c] = [client(), client(), client()];
   const made = await a.send('create', { name: 'Ana' });

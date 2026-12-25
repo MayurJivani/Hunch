@@ -156,7 +156,8 @@ export function attach(io: Server, seedSource: () => number = () => randomInt(2 
 
   const perIp = new Map<string, number>();
   // 331 776 four-letter codes: wrong guesses are throttled per address so open lobbies cannot be scanned for.
-  const misses = windowLimit(20, 10 * 60 * 1000);
+  // Generous enough that a venue on one NAT can typo freely; resume and create are never gated.
+  const misses = windowLimit(100, 10 * 60 * 1000);
   io.on('connection', (socket) => {
     // A ceiling on simultaneous sockets from one address keeps one client from multiplying its rate limits.
     // Behind the tunnel the raw address is loopback for everyone, which capped the whole site at 24 sockets.

@@ -50,10 +50,13 @@ test('public: one address cannot mint unlimited new hunters, but a known token s
 test('rooms: wrong room codes are throttled per address, then even a real code is refused', async () => {
   const host = client();
   const made = await host.emitWithAck('create', { name: 'Host' });
-  const [a, b] = [client(), client()];
+  const pool = Array.from({ length: 8 }, client); // spread across sockets to stay under each one's message bucket
+  const [a, b] = pool;
   const wrong = made.code === 'ZZZZ' ? 'ZZZY' : 'ZZZZ';
-  for (let i = 0; i < 19; i++) assert.match((await (i % 2 ? a : b).emitWithAck('join', { code: wrong, name: 'Guess' })).error, /No room/);
+  for (let i = 0; i < 99; i++) assert.match((await pool[i % pool.length].emitWithAck('join', { code: wrong, name: 'Guess' })).error, /No room/);
   assert.equal((await b.emitWithAck('join', { code: made.code, name: 'Ok' })).ok, true, 'one under the limit still joins');
   assert.match((await a.emitWithAck('join', { code: wrong, name: 'Guess' })).error, /No room/);
   assert.match((await a.emitWithAck('join', { code: made.code, name: 'Late' })).error, /Too many wrong room codes/);
+  // Seated players on the same network still reconnect: resume is never gated.
+  assert.equal((await client().emitWithAck('resume', { code: made.code, token: made.token })).ok, true);
 });

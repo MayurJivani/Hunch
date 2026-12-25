@@ -373,6 +373,8 @@ function OnlineGame({ onLeave }: { onLeave: () => void }) {
 
   const link = update ? `${location.origin}${location.pathname}?room=${update.code}` : '';
   const host = update?.you === 0;
+  // Phones get the system share sheet (messages, chat apps); desktops keep a plain copy.
+  const canShare = 'share' in navigator && matchMedia('(pointer: coarse)').matches;
   return (
     <div className="home">
       <World />
@@ -392,7 +394,9 @@ function OnlineGame({ onLeave }: { onLeave: () => void }) {
               {host && <KnockAnnounce code={update.code} />}
               <div className="join-row">
                 <input className="link-input" readOnly value={link} aria-label="Invite link" onFocus={(e) => e.currentTarget.select()} />
-                <button className="btn ghost" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
+                {canShare
+                  ? <button className="btn ghost" onClick={() => navigator.share({ title: 'Hunch', text: `Join my Hunch room ${update.code}`, url: link }).catch(() => {})}>Share</button>
+                  : <button className="btn ghost" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>}
               </div>
               <ol className="seats">
                 <AnimatePresence initial={false}>

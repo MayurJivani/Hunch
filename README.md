@@ -98,7 +98,7 @@ More detail on public hunts is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md#public-hunts
 
 ## Deployment
 
-The `Dockerfile` builds a slim Node 22 image. On every push to `main`, a GitHub Action builds it, pushes it to GHCR and triggers a redeploy through Coolify. `deploy/compose.yaml` runs the container read-only, with no capabilities and a volume for `PUBLIC_DATA`.
+The `Dockerfile` builds a slim Node 26 (LTS) image. On every push to `main`, a GitHub Action builds it, pushes it to GHCR and triggers a redeploy through Coolify. `deploy/compose.yaml` runs the container read-only, with no capabilities and a volume for `PUBLIC_DATA`.
 
 ## How it works
 

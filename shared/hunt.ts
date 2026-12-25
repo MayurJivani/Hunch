@@ -47,6 +47,22 @@ export const CRYPTIDS = [
   { name: 'Bramblecat', epithet: 'Leaves a trail of snapped thorns', report: 'The tripwire bell rang at 3 a.m. By the time we looked, the camera strap had been chewed through.' },
   { name: 'The Gloaming Toad', epithet: 'Sings in a chord, alone', report: 'A three-note croak from every direction at once. Then a splash, heavy as a dropped barrel.' },
   { name: 'Skittervane', epithet: 'Too many legs, all of them polite', report: 'Neat rows of tiny prints circled the tent and left. Nothing was taken. Everything was rearranged.' },
+  { name: 'The Pale Drummer', epithet: 'Keeps time on hollow logs', report: 'A slow beat started at dusk and matched our footsteps. When we stopped walking, it stopped too.' },
+  { name: 'Mossgrin', epithet: 'Smiles with a mouth full of moss', report: 'Every boot we left outside was found the next morning stuffed with fresh green moss, laced up tight.' },
+  { name: 'Whistlebeak', epithet: 'Copies any tune it hears once', report: 'Someone hummed the radio jingle by the fire. An hour later it came back from the dark, perfectly in tune.' },
+  { name: 'The Tallow King', epithet: 'Wears a crown of melted candles', report: 'Small puddles of cooled wax in a ring around camp, each one with a single thumbprint pressed in the middle.' },
+  { name: 'Glimmerhound', epithet: 'A dog made of loose starlight', report: 'The flashlight caught two eyes and a wagging tail. The photo shows only a scatter of bright specks.' },
+  { name: 'Burrowbelle', epithet: 'Rings like a bell from underground', report: 'A clear chime under our feet, then a second one a little further off, as if something was walking away below us.' },
+  { name: 'The Patchwork Elk', epithet: 'Stitched from six different animals', report: 'Tracks of a hoof, a paw and a webbed foot, all in one line and all the same distance apart.' },
+  { name: 'Sootmoth', epithet: 'Wings that leave grey handprints', report: 'The lantern glass was covered in smudges shaped like tiny hands. The lantern itself was still lit.' },
+  { name: 'Grumblehorn', epithet: 'Complains loudly, hides badly', report: 'A long, grumpy groan from behind a bush far too small to hide anything. The bush was gone at sunrise.' },
+  { name: 'The Velvet Shrike', epithet: 'Collects buttons and keeps them', report: 'Three coats left on a branch overnight. In the morning every single button had been neatly removed.' },
+  { name: 'Knucklewort', epithet: 'Walks on its hands, carefully', report: 'Two rows of prints like small fists, pressed deep and close together, leading up to the map case and back.' },
+  { name: 'Cinderpaw', epithet: 'Warm to the touch, never seen', report: 'The cold stones around the fire pit were warm at dawn. The ashes held one perfect pawprint.' },
+  { name: 'Mistribbon', epithet: 'Swims through fog as if it were water', report: 'A ribbon of soft blue light slid between the tents at head height and curled once around the flagpole.' },
+  { name: 'Hushwing', epithet: 'An owl that swallows every sound', report: 'For ten minutes nobody could hear anything, not even their own voice. Then a single feather drifted down.' },
+  { name: 'Pebblejack', epithet: 'Stacks stones into tall towers', report: 'A tower of flat stones taller than a person stood outside camp at sunrise. Yesterday that ground was bare.' },
+  { name: 'The Rattling Widow', epithet: 'Wears a shawl of seed pods', report: 'A dry rattle circled the camp three times, slowly. Afterwards seed pods lay in a perfect ring around us.' },
 ] as const;
 
 /** Standard boards have no black structures; "not" clues add variety to the public sequence. */

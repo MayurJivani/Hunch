@@ -27,6 +27,17 @@ test('hunts: the clue draw comes from the secret, not the public board seed', ()
   assert.notDeepEqual([a.clues, a.habitat], [b.clues, b.habitat]);
 });
 
+test('cryptids: no duplicate or near-duplicate names, epithets or reports', () => {
+  for (const key of ['name', 'epithet', 'report'] as const) {
+    const all = CRYPTIDS.map((c) => c[key].toLowerCase());
+    assert.equal(new Set(all).size, all.length, `duplicate ${key}`);
+  }
+  // Two names sharing a word ("Lanternjaw", "Lantern Eel") read as the same creature.
+  const words = CRYPTIDS.flatMap((c) => c.name.toLowerCase().replace(/^the /, '').match(/[a-z]{5,}/g)!.map((w) => w.slice(0, 5)));
+  assert.equal(new Set(words).size, words.length, 'two names share a stem');
+  assert.ok(CRYPTIDS.every((c) => !/[\u2014\u2013]/.test(c.name + c.epithet + c.report)), 'no dashes in copy');
+});
+
 test('hunts: feedback is a band of distance only, never a direction', () => {
   for (const mode of HUNT_MODES) assert.equal(hintFor(mode, 0), 'found');
   assert.deepEqual([1, 2, 3, 9].map((d) => hintFor('classic', d)), ['near', 'near', 'far', 'far']);
